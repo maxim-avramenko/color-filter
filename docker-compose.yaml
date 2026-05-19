@@ -1,0 +1,101 @@
+networks:
+  symfony:
+    external: true
+
+volumes:
+  symfony-postgres-data:
+    external: true
+
+services:
+  symfony-adminer:
+    image: adminer:latest
+    hostname: "adminer.symfony.localhost"
+    depends_on:
+      - symfony-postgres
+    restart: unless-stopped
+    networks:
+      - "symfony"
+    expose:
+      - "80"
+    labels:
+      #- "traefik.enable=true"
+      #- "traefik.docker.network=symfony"
+      #- "traefik.port=80"
+      #- "traefik.protocol=http"
+      #- "traefik.frontend.entryPoints=http"
+      #- "traefik.frontend.rule=Host:adminer.symfony.localhost"
+      #- "traefik.frontend.passHostHeader=true"
+      #- "traefik.backend=symfony-adminer"
+
+      - "traefik.enable=true"
+      - "traefik.docker.network=symfony"
+      - "traefik.http.routers.symfony-adminer.rule=Host(`adminer.symfony.localhost`)"
+      - "traefik.http.services.symfony-adminer.loadbalancer.server.port=80"
+      - "traefik.http.services.symfony-adminer.loadbalancer.passhostheader=true"
+    environment:
+      ADMINER_DEFAULT_SERVER: 'postgres'
+      ADMINER_DESIGN: 'pappu687'
+    command: [ "php", "-S", "[::]:80", "-t", "/var/www/html" ]
+
+  symfony-php:
+    image: shopotam/php-fpm-8.3-new:dev
+    volumes:
+      - "./app/:/var/www/html"
+      - "./php/conf/php.ini:/usr/local/etc/php/php.ini"
+    depends_on:
+      - symfony-postgres
+    networks:
+      - symfony
+    healthcheck:
+      test: exit 0
+      start_period: 10s
+    working_dir: /var/www/html
+    restart: unless-stopped
+
+  symfony-postgres:
+    image: postgres:18.0-alpine3.22
+    restart: unless-stopped
+    volumes:
+      - "symfony-postgres-data:/var/lib/postgresql/data"
+      - ./db/backup:/db/backup
+    ports:
+      - 54323:5432
+    environment:
+#      PGDATA: /var/lib/postgresql/data/db-files/
+      POSTGRES_DB: symfony
+      POSTGRES_USER: symfony
+      POSTGRES_PASSWORD: MySuperPassword
+    networks:
+      - symfony
+
+
+  symfony-nginx:
+    image: nginx:1.22.0-alpine
+    expose:
+      - "80"
+    depends_on:
+      - symfony-php
+    networks:
+      - "symfony"
+    volumes:
+      - "./nginx/templates/app.conf.template:/etc/nginx/templates/app.conf.template"
+      - "./app:/var/www/html"
+    command: [ "nginx", '-g', 'daemon off;' ]
+    restart: unless-stopped
+    labels:
+      #- "traefik.enable=true"
+      #- "traefik.docker.network=symfony"
+      #- "traefik.port=80"
+      #- "traefik.protocol=http"
+      #- "traefik.frontend.entryPoints=${PROTOCOL}"
+      #- "traefik.frontend.rule=HostRegexp:${APP_DOMAIN_NAME}"
+      #- "traefik.frontend.passHostHeader=true"
+      #- "traefik.backend=symfony-nginx"
+      #- "traefik.frontend.whiteList.useXForwardedFor=true"
+      - "traefik.enable=true"
+      - "traefik.docker.network=symfony"
+      - "traefik.http.routers.symfony-nginx.rule=Host(`${APP_DOMAIN_NAME}`)"
+      - "traefik.http.services.symfony-nginx.loadbalancer.server.port=80"
+      - "traefik.http.services.symfony-nginx.loadbalancer.passhostheader=true"
+    environment:
+      - "APP_DOMAIN_NAME=${APP_DOMAIN_NAME}"

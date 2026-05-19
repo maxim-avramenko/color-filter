@@ -1,0 +1,9 @@
+services:
+  symfony-php:
+    image: shopotam/php-fpm-8.3-xdebug-new:dev
+    volumes:
+      - ./php/conf/xdebug.ini:/usr/local/etc/php/conf.d/xdebug.ini
+    environment:
+      PHP_IDE_CONFIG: "serverName=symfony.localhost"
+      XDEBUG_CONFIG: "client_host=host.docker.internal"
+      XDEBUG_MODE: "debug"

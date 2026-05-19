@@ -1,0 +1,36 @@
+#resolver 127.0.0.11 ipv6=off;
+proxy_cache_path /tmp/nginx/cache keys_zone=mycache:10m;
+
+server {
+    listen       80;
+    server_name  www.${API_DOMAIN_NAME};
+    return       301 $scheme://${API_DOMAIN_NAME}$request_uri;
+}
+
+server {
+    listen       80 default;
+    server_name  ${API_DOMAIN_NAME};
+
+    index index.php;
+
+#    proxy_cache_min_uses 5;
+#    proxy_cache_methods GET HEAD POST;
+#    proxy_cache_valid 200 302 10m;
+#    proxy_cache_valid 404      1m;
+
+    location ~* \.php$ {
+        root   /var/www/html/shop/api/web;
+        include /etc/nginx/fastcgi_params;
+        fastcgi_keep_conn on;
+        fastcgi_pass   shop-php:9000;
+        fastcgi_index  index.php;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_intercept_errors on;
+        fastcgi_read_timeout 3600;
+    }
+
+    location / {
+        index index.php index.html;
+        try_files $uri /index.php$is_args$query_string;
+    }
+}
