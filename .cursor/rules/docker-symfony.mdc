@@ -1,0 +1,51 @@
+---
+description: Docker Compose stack — PHP, nginx, PostgreSQL; run app commands in symfony-php
+alwaysApply: true
+---
+
+# Symfony в Docker Compose
+
+Проект работает в Docker Compose. Не запускай PHP, Composer и Symfony Console на хосте — только внутри контейнера.
+
+## Сервисы
+
+| Сервис | Назначение |
+|--------|------------|
+| `symfony-php` | PHP-FPM 8.3, приложение, CLI (Composer, `bin/console`) |
+| `symfony-nginx` | Веб-сервер, проксирует PHP на `symfony-php:9000` |
+| `symfony-postgres` | PostgreSQL 18 (`symfony` / `symfony` / `MySuperPassword`, порт хоста `54323`) |
+| `symfony-adminer` | Adminer для БД |
+
+- Код приложения: `./app` → `/var/www/html` в контейнерах
+- Сеть: внешняя `symfony` (Traefik для HTTP)
+
+## Команды приложения
+
+Все операции с приложением — через `symfony-php` из корня репозитория:
+
+```bash
+# Symfony Console
+docker compose exec symfony-php php bin/console <command>
+
+# Composer
+docker compose exec symfony-php composer <command>
+
+# PHP-скрипты
+docker compose exec symfony-php php <script>
+```
+
+Примеры:
+
+```bash
+docker compose exec symfony-php php bin/console doctrine:migrations:migrate
+docker compose exec symfony-php php bin/console cache:clear
+docker compose exec symfony-php composer require symfony/validator
+```
+
+Интерактивные команды: `docker compose exec -it symfony-php ...`
+
+## Чего не делать
+
+- Не вызывать `php`, `composer`, `bin/console` напрямую на хосте
+- Не выполнять миграции и установку пакетов в `symfony-nginx` или `symfony-postgres`
+- Для БД с хоста: `localhost:54323`; из контейнеров — хост `symfony-postgres`, порт `5432`
